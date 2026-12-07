@@ -1,0 +1,4 @@
+Sample and full-rank checks passed.
+Independent FWL coefficient and cluster-score HC1 variance agree with M2.
+M2 and M3 bootstrap-t calculations agree with direct OLS refits for deterministic sign patterns.
+Data MD5: b56f5e4db2dbc80d2196af387e10d1b1

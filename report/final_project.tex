@@ -1,0 +1,233 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,amsmath,amssymb,booktabs,graphicx}
+\usepackage[round,authoryear]{natbib}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,urlcolor=blue!55!black,citecolor=blue!55!black,linkcolor=blue!55!black]{hyperref}
+\usepackage{caption,float}
+\captionsetup{font=small,labelfont=bf}
+\setlength{\parskip}{4pt}
+\setlength{\parindent}{0pt}
+\input{generated/numbers.tex}
+\input{generated/repository.tex}
+\title{Cigarette Prices, Sales, and Initial State Income:\\Evidence from a Historical State Panel}
+\author{Feng Yi Chew\\\small STAT 5200: Applied Econometrics I}
+\date{December 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+\noindent This project examines the magnitude and economic interpretation of the cigarette price-sales association, with differences by initial state income as a secondary aim. The analysis uses 1,005 observations from 39 states during 1972--1997, excluding California after 1988. The income-interaction model yields a price coefficient of \TwoPriceEstimate{} at mean baseline income (95\% CI: \TwoPriceLower{} to \TwoPriceUpper{}); adding state trends gives \ThreePriceEstimate{}. The point estimates imply inelastic sales responses and rising fitted retail spending as prices increase, although the M2 interval also includes elastic responses. Recorded sales can respond through both reduced smoking and relocation of purchases across state borders. A smaller first-difference coefficient is consistent with gradual adjustment, alongside competing explanations. The income comparison has limited precision: approximate detectable interquartile slope differences are \TwoDetectable{} and \ThreeDetectable{}, while wild cluster bootstrap $p$-values are \TwoWildp{} and \ThreeWildp{}. The evidence supports a negative adjusted price-sales relationship, with uncertainty about its magnitude and income gradient.
+\end{abstract}
+
+\section{Research problem and contribution}
+Cigarette prices connect a demand question to two economic policy concerns: how much purchases fall when prices rise, and how the burdens and benefits of tobacco taxation differ across economic contexts. A decline in purchases can reduce the tax base, while differences in responsiveness can change who continues to pay the tax and who reduces smoking. The relevant response may also depend on whether prices change temporarily or persistently and whether consumers can buy across state borders.
+
+State-panel cigarette demand is a well-established research setting. \citet{baltagi1986} estimate a dynamic demand model that explicitly considers bootlegging, taxation, and advertising. \citet{becker1994} model intertemporal linkages in cigarette demand and find larger long-run than short-run responses. These studies motivate attention to purchase location and adjustment over time when interpreting aggregate sales regressions. \citet{gallet2003} synthesize cigarette-demand elasticities and show that specification, data, and estimation methods influence the reported estimates; a single benchmark cannot represent every setting.
+
+For distributional questions, \citet{farrelly2001} report greater adult price responsiveness at or below median income. \citet{gruber2004} link greater responsiveness among lower-income smokers to the incidence of cigarette taxes in a model that includes self-control benefits. Those welfare conclusions depend on behavioral assumptions and individual-level evidence. A gradient across richer and poorer states cannot by itself establish individual tax incidence.
+
+The primary aim here is to assess the magnitude and specification sensitivity of the within-state price-sales association in the historical panel used by \citet{abadie2010}. A secondary aim, retained from the Homework 4 proposal, is to examine whether slopes differ with 1972 state income. The contribution is a transparent comparison of fixed-effects, trend, and annual-change specifications, with state-influence diagnostics and an explicit assessment of the precision available for the income comparison. The project does not introduce a new demand model; it shows what this selected panel can establish and where its evidence is too weak for a distributional conclusion.
+
+\section{Data and analysis sample}
+The source is the public \texttt{smoking} dataset redistributed by the R package \texttt{tidysynth}, downloaded on October 25, 2026. It contains 39 states observed annually during 1970--2000: California and the 38 donor states used in the original application. These are not a representative sample of all US states. The original donor restrictions excluded states with major tobacco-control programs or large tax increases, limiting both generalizability and relevant price-policy variation \citep{abadie2010}.
+
+The outcome, \texttt{cigsale}, measures annual cigarette sales in packs per capita. \texttt{retprice} measures retail price in cents per pack. The provided \texttt{lnincome} variable is used as logged income. Its exact labeling is inconsistent across sources: the article's prose refers to per-capita personal income, Table 1 labels GDP per capita in 1997 dollars, and the package describes log mean income. Consequently, this report retains the supplied measure and avoids converting it to an asserted dollar income. The package's sales-unit description also conflicts with the article; the packs-per-capita interpretation follows the article. Source documentation discrepancies are recorded in \texttt{data/README.md}.
+
+Prices and sales are available throughout the source panel, but logged income is missing outside 1972--1997. Restricting to this interval gives $39\times26=1,014$ observations. Excluding California in 1989--1997 removes nine observations, leaving $N=1,005$. This avoids directly mixing California's post-policy price changes with its broader program. It does not remove policy confounding elsewhere. California contributes 17 years; the other states each contribute 26. A balanced 38-state sample excluding California entirely is a sensitivity analysis.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Descriptive statistics for the analysis sample}
+\input{generated/descriptives.tex}
+\caption*{All statistics are unweighted across the 1,005 state-year observations. Sales and prices are shown in their original units; regressions use their natural logarithms. Logged income is the supplied \texttt{lnincome} measure.}
+\end{table}
+
+Baseline income is the state's supplied logged income in 1972, centered at the unweighted mean of the 39 state-specific baseline values. It is fixed over time; contemporaneous income remains a separate control. Fixing baseline income avoids defining the moderator using income observed after later price changes, but does not make baseline income exogenous or identify a causal moderation effect.
+
+The pooled within-state standard deviation of log price is \PriceWithin{}, while the root mean square of price residuals after removing state and year effects is only \PriceResidual{}. Much of the raw within-state movement is therefore shared across years. The regressions rely on the smaller component of relative price variation, together with the additional adjustments specified below. These two summaries use different degrees-of-freedom conventions, stated in the code; they are descriptive scales, not an explained-variance decomposition.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=.86\linewidth]{../output/figures/sales_trend.pdf}
+\caption{Annual cigarette sales in the balanced 38-state comparison sample. California is excluded throughout this descriptive plot, so its removal in 1989 cannot generate a composition break. Each state receives equal weight.}
+\end{figure}
+\section{Models and interpretation}
+Let $y_{st}$ denote log sales, $p_{st}$ log retail price, $z_{st}$ contemporaneous logged income, and $b_s$ centered 1972 logged income. The reference model is
+\begin{equation}
+y_{st}=\alpha_s+\lambda_t+\beta p_{st}+\gamma z_{st}+u_{st}.\label{eq:m1}
+\end{equation}
+State fixed effects absorb time-invariant state characteristics; year effects absorb additive shocks shared by all included states. They do not account for state-specific changes in tobacco attitudes, other policies, or market conditions correlated with price.
+
+M2 addresses the secondary income comparison:
+\begin{equation}
+y_{st}=\alpha_s+\lambda_t+\beta p_{st}+\delta(p_{st}b_s)
+       +\gamma z_{st}+\theta_t b_s+u_{st}.\label{eq:m2}
+\end{equation}
+The baseline-income main effect is absorbed by state effects. The $\theta_t b_s$ terms allow the baseline-income gradient in sales to change separately each year. This guards against attributing all income-related differences in national smoking trajectories to the price interaction. It also makes the interaction demanding to estimate: it must be supported by relative price movements beyond those gradients.
+
+The conditional price-sales slope is $\beta+\delta b_s$. Because both sales and price are logged, it describes the percentage difference in fitted sales associated locally with a 1\% price difference at the same values of the model's other regressors. Here $\beta$ is the slope at mean baseline log income. A positive $\delta$, given a negative $\beta$, describes a less negative slope in initially richer states. The model does not estimate separate effects for individual low- and high-income smokers.
+
+M3 adds state-specific linear trends $\kappa_s(t-1972)$ to Equation~\ref{eq:m2}. These absorb smooth state-specific outcome trajectories. They may reduce omitted-trend bias, but can also absorb persistent price-related changes; the resulting coefficient uses a different residual component of price. M3 is therefore a sensitivity specification, not a guaranteed correction. To avoid redundant columns, the implementation omits two state trends already spanned by the common and baseline-income-weighted time components.
+
+All models use unweighted OLS.\footnote{No additional price deflator is required to remove a \emph{common} annual price-level factor in these specifications. Replacing $p_{st}$ with $p_{st}-d_t$ changes terms absorbed by year effects; in M2 and M3, the resulting $d_tb_s$ term is absorbed by year-by-baseline-income effects. This invariance does not address state-specific price-level differences or resolve the income-label discrepancy.} The target is a state-year association, not a population-weighted national elasticity. Standard errors use the state-clustered HC1 covariance estimator with its finite-cluster correction, implemented in \texttt{sandwich} \citep{zeileis2020}. Confidence intervals and two-sided tests use $t_{G-1}$ with $G$ contributing states. State clustering allows heteroskedasticity and serial dependence within states; inference still assumes adequate independence across states. With 39 states, these intervals remain approximations.\footnote{The HC1 factor uses the full number of estimated columns in its $(N-1)/(N-K)$ adjustment, including state effects nested within state clusters. Conventions that remove those nested effects from the degrees-of-freedom count give somewhat smaller standard errors. All reported results retain one explicit convention; the bootstrap uses the same studentization.}
+
+For the income interaction, a null-imposed wild cluster bootstrap-$t$ provides an additional check \citep{cameron2015}. The restricted model imposes $\delta=0$; all residuals in a state receive the same independent Rademacher sign in each of 9,999 draws. Each draw is studentized using its refitted state-clustered HC1 variance. The two-sided simulated $p$-value uses $(1+\text{exceedances})/(9,999+1)$, with a fixed seed for reproducibility. This resamples state-level disturbances rather than individual years.
+
+These regressions estimate adjusted associations. A causal interpretation would additionally require price movements to be unrelated to unobserved outcome determinants after adjustment, an assumption the data do not establish. No valid instrument or isolated tax intervention is supplied by this panel analysis.
+
+\section{Results}
+\subsection{Price-sales association}
+Table~\ref{tab:main} reports the three main models. M1 yields a price coefficient of \OnePriceEstimate{} (95\% CI: \OnePriceLower{} to \OnePriceUpper{}). In M2, the slope at mean baseline income is \TwoPriceEstimate{} (95\% CI: \TwoPriceLower{} to \TwoPriceUpper{}). Under the fitted log-linear model, a 10\% price difference corresponds to a \TenPercentTwo\% sales difference at mean baseline income, calculated as $100[1.1^{\hat\beta}-1]$.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Log cigarette sales: main panel specifications}\label{tab:main}
+\input{generated/main_table.tex}
+\caption*{State-clustered HC1 standard errors in parentheses. M2 and M3 evaluate the main price coefficient at the original mean baseline log income. The interaction uses centered 1972 logged income. All models include contemporaneous logged income, state effects, and year effects. No significance stars are used.}
+\end{table}
+
+Adding state trends reduces the coefficient to \ThreePriceEstimate{} (95\% CI: \ThreePriceLower{} to \ThreePriceUpper{}), corresponding to a \TenPercentThree\% fitted sales difference for a 10\% price difference. The negative sign is stable, while the magnitude is sensitive to how state-specific trajectories are modeled. The contemporaneous income coefficient also changes across specifications.
+
+\subsection{Economic meaning of the magnitudes}
+The main level-model point estimates imply an inelastic fitted sales response: the proportional fall in packs is smaller than the proportional rise in price. The 95\% intervals for M1 and M2 nevertheless include slopes below $-1$, so those models do not rule out an elastic response. M3's interval lies between $-1$ and zero, supporting an inelastic response in that specification. For scale, applying M2's 10\% price comparison to a reference sales level of \MeanSales{} packs per capita, the sample mean, gives about \PacksTwo{} fewer packs annually per capita. This calibration illustrates the size of the fitted association. Mechanically, multiplying price by fitted sales gives a \SpendTwo\% increase in retail spending in M2 and a \SpendThree\% increase in M3 for that 10\% comparison. Tax revenue is a separate quantity: the data do not identify how much of retail price is tax or how price changes translate into a tax-rate change.
+
+The M1/M2 coefficients near $-0.9$ are large relative to some historical short-run benchmarks. In their working paper, \citet{becker1990} report that a permanent 10\% price increase reduces consumption, measured as per-capita cigarette sales, by roughly 4\% in the short run and 7.5\% in the long run. Our level-model magnitude is therefore closer to that historical longer-run response than its short-run response, while the trend estimate is smaller. These comparisons are descriptive: the samples, identifying assumptions, and treatment of dynamics differ. The variation across studies emphasized by \citet{gallet2003} also cautions against treating that short-run figure as a universal demand benchmark.
+
+Purchase relocation is another economically important explanation for larger sales responses. When home-state prices rise relative to neighboring prices, consumers may buy elsewhere. Recorded home-state sales can then fall through both reduced smoking and a shift in purchase location, making a sales slope more negative than the response of residents' smoking alone. \citet{baltagi1986} explicitly model bootlegging in their state-panel demand analysis. The present data lack neighboring prices, so the analysis cannot establish how much of its coefficient reflects relocation. Omitted tobacco-policy changes and differences in aggregation or time horizon are competing explanations.
+
+\subsection{Differences by baseline state income}
+Precision is a particular constraint on the secondary aim. Baseline log income has an interquartile range of only \IncomeIqr{} log units. At the estimated standard errors, a rough two-sided 5\% test with 80\% power would require an interquartile slope difference of about \TwoDetectable{} in M2 or \ThreeDetectable{} in M3. These benchmarks use $(t_{.975,G-1}+z_{.80})\widehat{\mathrm{SE}}(\widehat{\Delta})$, treating the estimated variance as fixed. They describe attainable precision, not a prospective power calculation or retrospective ``observed power.'' Together with limited relative price variation, they indicate that modest income gradients will be difficult to distinguish.
+
+M2 estimates $\hat\delta=\TwoInteractionEstimate{}$ (SE \TwoInteractionSe{}, $p=\TwoInteractionp{}$), with a 95\% interval from \TwoInteractionLower{} to \TwoInteractionUpper{}. The point estimate suggests a less negative price-sales relationship in initially richer states, consistent in direction with greater responsiveness in poorer contexts, but the uncertainty includes gradients in either direction. M3 yields $\hat\delta=\ThreeInteractionEstimate{}$ (SE \ThreeInteractionSe{}, $p=\ThreeInteractionp{}$), again imprecise.
+
+Table~\ref{tab:marginals} reports slopes at the 25th, 50th, and 75th percentiles of baseline log income. All are negative, but their negative values do not establish that the slopes differ from each other. The appropriate comparison uses the interaction and its covariance. Across the baseline-income interquartile range of \IncomeIqr{} log units, M2's estimated slope difference is \TwoIqrEstimate{} (95\% CI: \TwoIqrLower{} to \TwoIqrUpper{}); M3's is \ThreeIqrEstimate{} (95\% CI: \ThreeIqrLower{} to \ThreeIqrUpper{}). These intervals do not rule out economically meaningful differences in either direction. These precision benchmarks put the uncertainty in context: the design is better suited to identifying a broad price-sales association than a modest income-related slope difference. The evidence is inconclusive about the income gradient, rather than evidence that responsiveness is identical across states.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Estimated price-sales slopes at baseline-income quartiles}\label{tab:marginals}
+\input{generated/marginals.tex}
+\caption*{Quartiles are calculated across the original 39 baseline state values. Intervals use the complete covariance matrix of the price coefficient and interaction, with $t_{38}$ critical values.}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=.92\linewidth]{../output/figures/income_slopes.pdf}
+\caption{Fitted price-sales slopes by baseline log income. Shading indicates pointwise 95\% confidence intervals, not a simultaneous confidence band. Rug marks show the 39 baseline state values. M3 adds state-specific linear trends to M2.}
+\end{figure}
+\begin{table}[htbp]
+\centering\small
+\caption{Income-interaction inference: wild cluster bootstrap check}
+\input{generated/wild_cluster.tex}
+\caption*{Null: the price-by-baseline-income coefficient equals zero. Wild bootstrap uses restricted residuals, state-level Rademacher signs, and clustered HC1 studentization. MC SE is the approximate Monte Carlo standard error of the simulated $p$-value.}
+\end{table}
+
+The bootstrap $p$-values are \TwoWildp{} for M2 and \ThreeWildp{} for M3. They reinforce the conclusion that these data do not reliably resolve the income gradient.
+
+\subsection{Sensitivity and state influence}
+Table~\ref{tab:sensitivity} compares four additional specifications. S1 adds trends to the common-slope model without income interactions, yielding \CommonTrendEstimate{}. This shows that attenuation is also present without the heterogeneity terms. Excluding California entirely produces price coefficients of \NoCaliforniaEstimate{} without trends and \NoCaliforniaTrendEstimate{} with trends, close to the corresponding main-sample estimates. Thus the treatment of California is not the main source of the result.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Sensitivity specifications}\label{tab:sensitivity}
+\input{generated/sensitivity.tex}
+\caption*{S2 and S3 retain the original 39-state baseline centering and otherwise follow M2 and M3. S4 regresses adjacent-year log-sales changes on log-price and income changes, year effects, a price-change interaction with baseline income, and year-by-baseline-income effects. S4 excludes the first observation of each state's available series. State-clustered HC1 standard errors appear in parentheses.}
+\end{table}
+
+S4 uses first differences, eliminating state levels and focusing on adjacent-year changes. It yields a smaller price-change coefficient of \DifferenceEstimate{} (95\% CI: \DifferenceLower{} to \DifferenceUpper{}). Its smaller magnitude is compatible with gradual adjustment in addictive consumption: year-to-year changes may capture less adjustment than persistent price differences, as the dynamic-demand literature motivates. However, first-differencing a correctly specified static model does not automatically turn a long-run coefficient into a short-run one. Measurement error, omitted trends, temporal weighting, and dynamic misspecification can also generate the gap. Because neither specification estimates an adjustment process, these coefficients cannot be labeled identified short- and long-run elasticities. Adding lagged sales would require a separate dynamic specification and assessment of fixed-effects bias and price endogeneity; $T\leq26$ alone does not establish that such bias is negligible.
+
+Leaving out one state at a time preserves negative coefficients throughout. The M2 price coefficient ranges from \TwoLooMin{} to \TwoLooMax{}, while M3 ranges from \ThreeLooMin{} to \ThreeLooMax{}. This provides evidence against dependence of the negative sign on any single state. Figure~\ref{fig:loo} in the appendix shows each exclusion; the repository also reports all interaction estimates and confidence intervals from these refits.
+
+\section{Conclusions and limitations}
+Higher retail cigarette prices are associated with lower annual cigarette sales within this selected historical state panel. That negative association persists after state and year adjustment, baseline-income interactions, state-specific trends, exclusion of California, and individual-state exclusions. Its magnitude changes materially with state trends and first differencing. The project therefore supports a directional descriptive finding more strongly than a single elasticity magnitude.
+
+The secondary income question remains unresolved. Positive interaction point estimates imply less negative slopes in initially richer states, but uncertainty is too large to distinguish this pattern reliably from zero or from the opposite gradient. The wide intervals, together with the precision calculation and bootstrap check, leave economically relevant gradients unresolved. State-level slopes also cannot determine how individual smokers' incomes affect responsiveness or whether cigarette taxes are progressive in welfare terms.
+
+Several limitations are central. First, retail price is potentially endogenous: taxes, industry pricing, tobacco-control activity, and changing demand can move together. Fixed effects and linear trends do not isolate a price intervention. Second, sales measure purchases recorded in a jurisdiction; cross-border shopping and smuggling can change recorded sales without equivalent changes in residents' smoking. Third, selected donor-state coverage excludes important policy environments, and equal state-year weighting does not represent a national population average. Fourth, the baseline-income measure is a state aggregate with uncertain source labeling, and later changes in state composition are not captured by a fixed 1972 moderator. Fifth, state clustering does not address arbitrary dependence across states. Finally, aggregate annual observations do not distinguish smoking participation from smoking intensity or fully characterize dynamic adjustment.
+
+A practical follow-up is \texttt{plm::Cigar}, documented as a 46-unit panel for 1963--1992 with per-capita disposable income, CPI, and minimum adjoining-state cigarette prices.\footnote{The \texttt{plm} package is described by \citet{croissant2008}; variable definitions are given in its \href{https://cran.r-project.org/web/packages/plm/refman/plm.html}{official dataset documentation}.} It would permit broader coverage, clearer income adjustment, and an explicit neighboring-price comparison. Those variables would not alone solve price endogeneity or identify welfare effects. A dynamic demand specification and individual-level data would further help distinguish adjustment over time from differences between income groups.
+
+\section*{Reproducibility and attribution}
+\RepositoryStatement
+
+From the repository root, \texttt{Rscript code/02\_analysis.R} rebuilds the analysis sample, estimates, confidence intervals, tables, figures, and session information. \texttt{Rscript code/03\_build\_report.R} then compiles this LaTeX report. All substantive numerical summaries in the report are generated from the fitted models or displayed in generated tables. An independent Frisch--Waugh--Lovell calculation and a cluster-score covariance calculation verify the primary price coefficient and its HC1 variance. The original data are retained alongside their source and checksum.
+
+The \href{https://github.com/zhangyingxiy/prop99-synthetic-control-replication}{joint Proposition 99 replication repository} documents the separate group work. The joint replication was completed with Ying Zhang. This individual extension builds on that data familiarity and the individual Homework 4 proposal and feasibility work. It does not present the joint synthetic-control estimates as new individual results. AI assistance was used in developing code and checking calculations.
+
+\begin{thebibliography}{10}
+\raggedright
+\small
+\setlength{\itemsep}{3pt}
+\bibitem[Abadie et al.(2010)]{abadie2010}
+Abadie, A., Diamond, A., and Hainmueller, J. (2010).
+Synthetic control methods for comparative case studies: Estimating the effect of California's tobacco control program.
+\emph{Journal of the American Statistical Association}, 105(490), 493--505.
+\href{https://doi.org/10.1198/jasa.2009.ap08746}{doi:10.1198/jasa.2009.ap08746}.
+
+\bibitem[Baltagi and Levin(1986)]{baltagi1986}
+Baltagi, B. H., and Levin, D. (1986).
+Estimating dynamic demand for cigarettes using panel data: The effects of bootlegging, taxation and advertising reconsidered.
+\emph{The Review of Economics and Statistics}, 68(1), 148--155.
+\href{https://doi.org/10.2307/1924938}{doi:10.2307/1924938}.
+
+\bibitem[Becker et al.(1990)]{becker1990}
+Becker, G. S., Grossman, M., and Murphy, K. M. (1990).
+An empirical analysis of cigarette addiction. NBER Working Paper 3322.
+\href{https://doi.org/10.3386/w3322}{doi:10.3386/w3322}.
+
+\bibitem[Becker et al.(1994)]{becker1994}
+Becker, G. S., Grossman, M., and Murphy, K. M. (1994).
+An empirical analysis of cigarette addiction.
+\emph{American Economic Review}, 84(3), 396--418.
+
+\bibitem[Cameron and Miller(2015)]{cameron2015}
+Cameron, A. C., and Miller, D. L. (2015).
+A practitioner's guide to cluster-robust inference.
+\emph{Journal of Human Resources}, 50(2), 317--372.
+\href{https://doi.org/10.3368/jhr.50.2.317}{doi:10.3368/jhr.50.2.317}.
+
+\bibitem[Croissant and Millo(2008)]{croissant2008}
+Croissant, Y., and Millo, G. (2008).
+Panel data econometrics in R: The plm package.
+\emph{Journal of Statistical Software}, 27(2), 1--43.
+\href{https://doi.org/10.18637/jss.v027.i02}{doi:10.18637/jss.v027.i02}.
+
+\bibitem[Farrelly et al.(2001)]{farrelly2001}
+Farrelly, M. C., Bray, J. W., Pechacek, T., and Woollery, T. (2001).
+Response by adults to increases in cigarette prices by sociodemographic characteristics.
+\emph{Southern Economic Journal}, 68(1), 156--165.
+\href{https://doi.org/10.2307/1061518}{doi:10.2307/1061518}.
+
+\bibitem[Gallet and List(2003)]{gallet2003}
+Gallet, C. A., and List, J. A. (2003).
+Cigarette demand: A meta-analysis of elasticities.
+\emph{Health Economics}, 12(10), 821--835.
+\href{https://doi.org/10.1002/hec.765}{doi:10.1002/hec.765}.
+
+\bibitem[Gruber and K\H{o}szegi(2004)]{gruber2004}
+Gruber, J., and K\H{o}szegi, B. (2004).
+Tax incidence when individuals are time-inconsistent: The case of cigarette excise taxes.
+\emph{Journal of Public Economics}, 88(9--10), 1959--1987.
+\href{https://doi.org/10.1016/j.jpubeco.2003.06.001}{doi:10.1016/j.jpubeco.2003.06.001}.
+
+\bibitem[Zeileis et al.(2020)]{zeileis2020}
+Zeileis, A., K\"oll, S., and Graham, N. (2020).
+Various versatile variances: An object-oriented implementation of clustered covariances in R.
+\emph{Journal of Statistical Software}, 95(1), 1--36.
+\href{https://doi.org/10.18637/jss.v095.i01}{doi:10.18637/jss.v095.i01}.
+\end{thebibliography}
+
+\clearpage
+\appendix
+\section{Additional diagnostics}
+\begin{figure}[H]
+\centering
+\includegraphics[width=.91\linewidth]{../output/figures/price_variation.pdf}
+\caption{State-specific log-price residuals after removing state and year effects. Each line is a state's residual series in the analysis sample. These are descriptive two-way residuals; M2 and M3 add further controls.}
+\end{figure}
+\begin{figure}[H]
+\centering
+\includegraphics[height=.61\textheight]{../output/figures/leave_one_state_out.pdf}
+\caption{Price coefficients after excluding each state. The main coefficient is evaluated at the original 39-state mean baseline log income in every refit. Dashed lines indicate full-sample estimates. Points show coefficient sensitivity, not confidence intervals.}\label{fig:loo}
+\end{figure}
+\end{document}

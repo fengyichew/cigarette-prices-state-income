@@ -1,0 +1,14 @@
+.DS_Store
+.Rhistory
+.RData
+.Rproj.user/
+report/*.aux
+report/*.log
+report/*.out
+report/build_stdout.txt
+report/build_stderr.txt
+report/*.fls
+report/*.fdb_latexmk
+report/*.synctex.gz
+output/analysis_summary.rds
+output/figures/*.png

@@ -1,0 +1,3 @@
+"term","observed_t","wild_p","mc_se","replications","seed","states","exceedances","model"
+"log_price:baseline_income",0.480633274161668,0.6784,0.0046711375437462,9999,20261206,39,6783,"M2"
+"log_price:baseline_income",0.875646222848696,0.4904,0.00499932828771354,9999,20261206,39,4903,"M3"
